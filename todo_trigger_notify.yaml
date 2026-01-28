@@ -1,0 +1,188 @@
+blueprint:
+  name: Todo 變化 & 週期提醒（整點小時）
+  description: >
+    - Todo 狀態變化立即通知  
+    - 若待辦未清空，每 N 小時整點再次提醒  
+    - 推送持久通知 + notify.notify  
+    - 支援時間／星期／Global Condition
+  domain: automation
+  author: WOOW TECH CO., LTD.
+
+  input:
+    # ─── Todo 清單 ─────────────────────────
+    todo_group:
+      name: Todo 清單
+      icon: mdi:check-bold
+      collapsed: false
+      input:
+        todo_entities:
+          name: Todo 實體 (可複選)
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                domain: todo
+
+    # ─── 週期間隔（每 N 小時）──────────────
+    interval_group:
+      name: 週期檢查間隔
+      icon: mdi:update
+      collapsed: true
+      input:
+        check_interval_hours:
+          name: 週期間隔 (0 = 停用)
+          description: 1–23 → 每 N 小時整點檢查
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 23
+              step: 1
+              mode: slider
+              unit_of_measurement: h
+
+    # ─── 時段 / 星期 條件 ───────────────────
+    condition_time:
+      name: 執行時間 (選填)
+      icon: mdi:clock-time-five-outline
+      collapsed: true
+      input:
+        after_this_time:
+          name: 開始時間
+          default: "00:00:00"
+          selector:
+            time: {}
+        before_this_time:
+          name: 結束時間
+          default: "23:59:59"
+          selector:
+            time: {}
+        condition_weekday:
+          name: 生效星期
+          default: [mon, tue, wed, thu, fri, sat, sun]
+          selector:
+            select:
+              multiple: true
+              mode: list
+              options:
+                - { label: 週一, value: mon }
+                - { label: 週二, value: tue }
+                - { label: 週三, value: wed }
+                - { label: 週四, value: thu }
+                - { label: 週五, value: fri }
+                - { label: 週六, value: sat }
+                - { label: 週日, value: sun }
+
+    # ─── Global Conditions (選填) ──────────
+    global_conditions_settings:
+      name: Global Conditions (選填)
+      icon: mdi:earth
+      collapsed: true
+      input:
+        global_conditions:
+          name: Global Conditions
+          default: []
+          selector:
+            condition: {}
+
+    # ─── 通知內容 (可自訂) ──────────────────
+    notify_settings:
+      name: 通知內容
+      icon: mdi:message-text
+      collapsed: true
+      input:
+        notify_title:
+          name: 通知標題 (留空自動產生)
+          default: ""
+          selector:
+            text: {}
+        notify_message:
+          name: 通知內容 (留空自動產生，可寫 Jinja)
+          default: ""
+          selector:
+            text: {}
+
+# ─── 變數 ────────────────────────────────
+variables:
+  _todos: !input todo_entities
+  _interval: !input check_interval_hours
+  _title_in: !input notify_title
+  _msg_in: !input notify_message
+
+# ─── 觸發 ────────────────────────────────
+trigger:
+  # Todo 狀態變化
+  - platform: state
+    entity_id: !input todo_entities
+    id: todo_change
+
+  # 每小時整點檢查
+  - platform: time_pattern
+    minutes: 0
+    seconds: 0
+    id: periodic
+
+# ─── 條件 ────────────────────────────────
+condition:
+  # 時段 / 星期
+  - condition: time
+    after: !input after_this_time
+    before: !input before_this_time
+    weekday: !input condition_weekday
+
+  # Global Condition
+  - condition: !input global_conditions
+
+  # 週期觸發需符合：N>0 且 整除 且 Todo 未清空
+  - alias: 周期條件
+    condition: template
+    value_template: >
+      {% if trigger.id != 'periodic' %}
+        true
+      {% else %}
+        {% set N = _interval|int %}
+        {{ N > 0
+           and (now().hour % N == 0)
+           and (_todos | selectattr('state','!=','0') | list | length > 0) }}
+      {% endif %}
+
+# ─── 動作 ────────────────────────────────
+action:
+  - variables:
+      _entity: >
+        {% if trigger.id == 'todo_change' %}
+          {{ trigger.entity_id }}
+        {% else %}
+          {{ (_todos | selectattr('state','!=','0') | list | first) }}
+        {% endif %}
+      _friendly: "{{ state_attr(_entity,'friendly_name') or _entity }}"
+      _from: "{{ trigger.from_state.state if trigger.id == 'todo_change' else states(_entity) }}"
+      _to:   "{{ trigger.to_state.state   if trigger.id == 'todo_change' else states(_entity) }}"
+      _when: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"
+      _area: "{{ area_name(_entity) or '未設定區域' }}"
+      _link: "/todo"
+      _title: "{{ _title_in | default('Todo 提醒 - ' ~ _friendly, true) }}"
+      _msg: >
+        {% if _msg_in %}
+          {{ _msg_in }}
+        {% else %}
+          時間：{{ _when }}<br>
+          區域：{{ _area }}<br>
+          狀態：{{ _from }} ➜ {{ _to }}<br>
+          <a href="{{ _link }}">查看 Todo 清單</a>
+        {% endif %}
+
+  # 持久通知
+  - service: persistent_notification.create
+    data:
+      title: "{{ _title }}"
+      message: "{{ _msg }}"
+
+  # 推播
+  - service: notify.notify
+    data:
+      title: "{{ _title }}"
+      message: "{{ _msg }}"
+
+mode: single
