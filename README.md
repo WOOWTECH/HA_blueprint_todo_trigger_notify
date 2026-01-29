@@ -27,7 +27,7 @@ Home Assistant 自動化藍圖，用於監控 Todo 清單變化並發送通知�
 
 1. 前往 **設定** > **自動化與場景** > **藍圖**
 2. 點擊右下角 **匯入藍圖**
-3. 輸入藍圖 URL（如有提供）
+3. 輸入藍圖 URL : https://github.com/WOOWTECH/HA_blueprint_todo_trigger_notify/blob/main/todo_trigger_notify.yaml
 
 ## 設定說明
 
@@ -132,7 +132,3 @@ Home Assistant 自動化藍圖，用於監控 Todo 清單變化並發送通知�
 ## 作者
 
 WOOW TECH CO., LTD.
-
-## 授權
-
-本藍圖採用 MIT 授權條款。

@@ -27,7 +27,7 @@ Home Assistant automation blueprint for monitoring Todo list changes and sending
 
 1. Navigate to **Settings** > **Automations & Scenes** > **Blueprints**
 2. Click **Import Blueprint** in the bottom right
-3. Enter the blueprint URL (if available)
+3. Enter the blueprint URL : https://github.com/WOOWTECH/HA_blueprint_todo_trigger_notify/blob/main/todo_trigger_notify.yaml
 
 ## Configuration
 

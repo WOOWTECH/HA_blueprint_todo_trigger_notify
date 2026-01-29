@@ -1,5 +1,5 @@
 blueprint:
-  name: Todo 變化 & 週期提醒（整點小時）
+  name: Todo 變化 & 週期提醒
   description: >
     - Todo 狀態變化立即通知  
     - 若待辦未清空，每 N 小時整點再次提醒  
