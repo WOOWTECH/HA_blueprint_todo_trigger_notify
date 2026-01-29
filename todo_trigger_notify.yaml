@@ -111,20 +111,21 @@ variables:
   _msg_in: !input notify_message
 
 # ─── 觸發 ────────────────────────────────
-trigger:
+triggers:
   # Todo 狀態變化
-  - platform: state
+  - trigger: state
     entity_id: !input todo_entities
     id: todo_change
 
   # 每小時整點檢查
-  - platform: time_pattern
+  - trigger: time_pattern
+    hours: "*"
     minutes: 0
     seconds: 0
     id: periodic
 
 # ─── 條件 ────────────────────────────────
-condition:
+conditions:
   # 時段 / 星期
   - condition: time
     after: !input after_this_time
@@ -144,17 +145,17 @@ condition:
         {% set N = _interval|int %}
         {{ N > 0
            and (now().hour % N == 0)
-           and (_todos | selectattr('state','!=','0') | list | length > 0) }}
+           and (expand(_todos) | selectattr('state', 'ne', '0') | list | length > 0) }}
       {% endif %}
 
 # ─── 動作 ────────────────────────────────
-action:
+actions:
   - variables:
       _entity: >
         {% if trigger.id == 'todo_change' %}
           {{ trigger.entity_id }}
         {% else %}
-          {{ (_todos | selectattr('state','!=','0') | list | first) }}
+          {{ (expand(_todos) | selectattr('state', 'ne', '0') | map(attribute='entity_id') | list | first) | default(_todos[0], true) }}
         {% endif %}
       _friendly: "{{ state_attr(_entity,'friendly_name') or _entity }}"
       _from: "{{ trigger.from_state.state if trigger.id == 'todo_change' else states(_entity) }}"
@@ -174,13 +175,15 @@ action:
         {% endif %}
 
   # 持久通知
-  - service: persistent_notification.create
+  - alias: "建立持久通知"
+    action: persistent_notification.create
     data:
       title: "{{ _title }}"
       message: "{{ _msg }}"
 
   # 推播
-  - service: notify.notify
+  - alias: "發送 notify.notify 推播"
+    action: notify.notify
     data:
       title: "{{ _title }}"
       message: "{{ _msg }}"
